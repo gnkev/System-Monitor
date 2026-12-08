@@ -11,6 +11,27 @@ Engineered as a lightweight, zero-bloat alternative to bulky software suites, Sy
 
 ---
 
+## 📸 Screenshots
+
+### System Overview
+Live CPU, memory, and GPU utilization with hardware details and rolling telemetry history graphs (now / max / avg / min).
+
+![System Overview dashboard](docs/screenshots/dashboard-overview.png)
+
+### Per-Core CPU Load
+Per-logical-core utilization bars with individual sparkline history for every thread.
+
+![Per-Core CPU Load tab](docs/screenshots/per-core-cpu.png)
+
+### In-Game OSD Overlay
+Compact, translucent on-screen display showing FPS, CPU/GPU load and temperature, RAM, and VRAM, toggled with `Ctrl + Shift + O`.
+
+<p align="center">
+  <img src="docs/screenshots/osd-overlay.png" alt="In-game OSD overlay" width="400">
+</p>
+
+---
+
 ## 🌟 What's New in Version 2.0
 
 ### 1. 🖥️ Dynamic In-Game & Desktop OSD Overlay
@@ -138,6 +159,7 @@ System-Monitor-/
 │   ├── logo_purple.{png,ico}
 │   ├── logo_red.{png,ico}
 │   └── logo_orange.{png,ico}
+├── docs/screenshots/        # README screenshots
 ├── imgui/                   # Dear ImGui library and DX11 / Win32 backends
 ├── main.cpp                 # Core application logic, telemetry queries, and UI
 ├── resource.rc              # Windows resource script (icons & VERSIONINFO)
