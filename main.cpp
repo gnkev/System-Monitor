@@ -371,7 +371,10 @@ static void PositionWindowForCorner(OverlayCorner corner, int width, int height)
         return;
     }
 
-    SetWindowPos(g_hwnd, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
+    // SWP_FRAMECHANGED makes Windows recompute the non-client area after the style
+    // switch to WS_POPUP. Without it the first WM_SIZE reports the client size of the
+    // old bordered frame, the swap chain gets the wrong size, and the OSD is stretched.
+    SetWindowPos(g_hwnd, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE | SWP_FRAMECHANGED);
 }
 
 static int CalculateOsdHeight()
@@ -392,12 +395,25 @@ static void ToggleOverlayMode(bool enable)
     if (!g_hwnd) return;
 
     if (enable) {
+        int oWidth  = (int)(260.0f * g_osdScale * g_dpiScale);
+        int oHeight = CalculateOsdHeight();
+
+        // Leave the minimized/maximized state first. If the dashboard was minimized
+        // from a maximized state, ShowWindow below would "restore" it back to
+        // maximized, making the overlay cover the whole screen on the first toggle.
+        if (IsIconic(g_hwnd) || IsZoomed(g_hwnd)) {
+            WINDOWPLACEMENT wp = { sizeof(wp) };
+            GetWindowPlacement(g_hwnd, &wp);
+            wp.flags &= ~WPF_RESTORETOMAXIMIZED;
+            wp.showCmd = SW_SHOWNOACTIVATE;
+            wp.rcNormalPosition = { 0, 0, oWidth, oHeight }; // moved to its corner below
+            SetWindowPlacement(g_hwnd, &wp);
+        }
+
         SetWindowLongPtrW(g_hwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
         SetWindowLongPtrW(g_hwnd, GWL_EXSTYLE, WS_EX_TOPMOST | WS_EX_LAYERED);
         SetLayeredWindowAttributes(g_hwnd, RGB(0,0,0), (BYTE)(g_overlayOpacity * 255), LWA_ALPHA);
 
-        int oWidth  = (int)(260.0f * g_osdScale * g_dpiScale);
-        int oHeight = CalculateOsdHeight();
         PositionWindowForCorner(g_overlayCorner, oWidth, oHeight);
         ShowWindow(g_hwnd, SW_SHOWNOACTIVATE);
     } else {
