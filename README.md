@@ -1,4 +1,4 @@
-# System Monitor (v2.0)
+# System Monitor (v2.0.1)
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-blue.svg)](#requirements)
 [![Language](https://img.shields.io/badge/Language-C%2B%2B17-00599C.svg)](#technology-stack)
