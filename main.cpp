@@ -371,7 +371,10 @@ static void PositionWindowForCorner(OverlayCorner corner, int width, int height)
         return;
     }
 
-    SetWindowPos(g_hwnd, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
+    // SWP_FRAMECHANGED makes Windows recompute the non-client area after the style
+    // switch to WS_POPUP. Without it the first WM_SIZE reports the client size of the
+    // old bordered frame, the swap chain gets the wrong size, and the OSD is stretched.
+    SetWindowPos(g_hwnd, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE | SWP_FRAMECHANGED);
 }
 
 static int CalculateOsdHeight()
@@ -392,12 +395,25 @@ static void ToggleOverlayMode(bool enable)
     if (!g_hwnd) return;
 
     if (enable) {
+        int oWidth  = (int)(260.0f * g_osdScale * g_dpiScale);
+        int oHeight = CalculateOsdHeight();
+
+        // Leave the minimized/maximized state first. If the dashboard was minimized
+        // from a maximized state, ShowWindow below would "restore" it back to
+        // maximized, making the overlay cover the whole screen on the first toggle.
+        if (IsIconic(g_hwnd) || IsZoomed(g_hwnd)) {
+            WINDOWPLACEMENT wp = { sizeof(wp) };
+            GetWindowPlacement(g_hwnd, &wp);
+            wp.flags &= ~WPF_RESTORETOMAXIMIZED;
+            wp.showCmd = SW_SHOWNOACTIVATE;
+            wp.rcNormalPosition = { 0, 0, oWidth, oHeight }; // moved to its corner below
+            SetWindowPlacement(g_hwnd, &wp);
+        }
+
         SetWindowLongPtrW(g_hwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
         SetWindowLongPtrW(g_hwnd, GWL_EXSTYLE, WS_EX_TOPMOST | WS_EX_LAYERED);
         SetLayeredWindowAttributes(g_hwnd, RGB(0,0,0), (BYTE)(g_overlayOpacity * 255), LWA_ALPHA);
 
-        int oWidth  = (int)(260.0f * g_osdScale * g_dpiScale);
-        int oHeight = CalculateOsdHeight();
         PositionWindowForCorner(g_overlayCorner, oWidth, oHeight);
         ShowWindow(g_hwnd, SW_SHOWNOACTIVATE);
     } else {
@@ -1296,7 +1312,7 @@ static void UpdateTopProcesses()
     if (Process32First(hSnap, &pe)) {
         do {
             if (pe.th32ProcessID == 0) continue;
-            HANDLE hProc = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, pe.th32ProcessID);
+            HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
             if (hProc) {
                 PROCESS_MEMORY_COUNTERS pmc = { sizeof(PROCESS_MEMORY_COUNTERS) };
                 if (GetProcessMemoryInfo(hProc, &pmc, sizeof(pmc))) {
@@ -1759,24 +1775,10 @@ static void RenderAppUI()
                     g_recordingHotkey = true;
                 }
             } else {
-                ImGui::Button("Press any key combination now...", ImVec2(240.0f * g_uiScale, 34.0f * g_uiScale));
-                
-                for (int vk = 8; vk <= 255; vk++) {
-                    if ((GetAsyncKeyState(vk) & 0x8000) && !IsModifierKey(vk)) {
-                        UINT mod = 0;
-                        if (GetAsyncKeyState(VK_CONTROL) & 0x8000) mod |= MOD_CONTROL;
-                        if (GetAsyncKeyState(VK_MENU) & 0x8000)    mod |= MOD_ALT;
-                        if (GetAsyncKeyState(VK_SHIFT) & 0x8000)   mod |= MOD_SHIFT;
-                        if ((GetAsyncKeyState(VK_LWIN) & 0x8000) || (GetAsyncKeyState(VK_RWIN) & 0x8000)) mod |= MOD_WIN;
-
-                        g_hotkeyVk  = vk;
-                        g_hotkeyMod = mod;
-                        g_hotkeyText = FormatHotkeyString(mod, vk);
-                        RegisterUserHotkey(g_hwnd);
-                        g_recordingHotkey = false;
-                        SaveSettings();
-                        break;
-                    }
+                // The key press itself is captured in WndProc (WM_KEYDOWN / WM_SYSKEYDOWN)
+                // while this window has focus. Clicking the button again cancels recording.
+                if (ImGui::Button("Press any key combination now...", ImVec2(240.0f * g_uiScale, 34.0f * g_uiScale))) {
+                    g_recordingHotkey = false;
                 }
             }
 
@@ -2029,6 +2031,29 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg
 
 LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
+    // Hotkey recorder: read the key from normal window messages (only while our
+    // window is focused) instead of polling the global keyboard state.
+    if (g_recordingHotkey && (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN))
+    {
+        int vk = (int)wParam;
+        if (!IsModifierKey(vk))
+        {
+            UINT mod = 0;
+            if (GetKeyState(VK_CONTROL) & 0x8000) mod |= MOD_CONTROL;
+            if (GetKeyState(VK_MENU) & 0x8000)    mod |= MOD_ALT;
+            if (GetKeyState(VK_SHIFT) & 0x8000)   mod |= MOD_SHIFT;
+            if ((GetKeyState(VK_LWIN) & 0x8000) || (GetKeyState(VK_RWIN) & 0x8000)) mod |= MOD_WIN;
+
+            g_hotkeyVk  = vk;
+            g_hotkeyMod = mod;
+            g_hotkeyText = FormatHotkeyString(mod, vk);
+            RegisterUserHotkey(g_hwnd);
+            g_recordingHotkey = false;
+            SaveSettings();
+            return 0;
+        }
+    }
+
     if (ImGui_ImplWin32_WndProcHandler(hWnd, msg, wParam, lParam))
         return true;
 
