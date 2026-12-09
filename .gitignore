@@ -8,7 +8,6 @@ build/
 # ImGui runtime state
 imgui.ini
 
-# Local tool settings & scripts
-.claude/
+# Local scripts
 build.bat
 
