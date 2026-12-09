@@ -12,5 +12,3 @@ imgui.ini
 .claude/
 build.bat
 
-# ImGui repo (vendored, has its own .git)
-imgui/
