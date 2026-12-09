@@ -108,20 +108,35 @@ Choose from 5 curated color themes with synchronized neon accent colors, glowing
 ### Prerequisites
 - Windows 10 or 11 (64-bit)
 - Microsoft Visual Studio 2022 (Community or Build Tools) with the **Desktop development with C++** workload.
+- Git
+
+### Getting the Source
+Dear ImGui is included as a git submodule, so clone with `--recurse-submodules`:
+
+```bat
+git clone --recurse-submodules https://github.com/gnkev/System-Monitor
+cd System-Monitor
+```
+
+If you already cloned without it, fetch ImGui with:
+
+```bat
+git submodule update --init
+```
 
 ### Building from Command Line
 Run the following commands in the **x64 Native Tools Command Prompt for VS 2022** (or after running `vcvars64.bat`):
 
 ```bat
-# 1. Create build directories and copy assets
+REM 1. Create build directories and copy assets
 if not exist "build" mkdir "build"
 if not exist "build\assets" mkdir "build\assets"
 copy /y assets\*.* build\assets\ >nul
 
-# 2. Compile Windows resources
+REM 2. Compile Windows resources
 rc.exe /nologo /fo "build\resource.res" resource.rc
 
-# 3. Compile and link SystemMonitor.exe
+REM 3. Compile and link SystemMonitor.exe
 cl.exe /Zi /EHsc /nologo /I "." /I "imgui" /I "imgui\backends" ^
     /Fo"build/" /Fd"build/SystemMonitor.pdb" /Fe"build/SystemMonitor.exe" ^
     main.cpp imgui/imgui.cpp imgui/imgui_draw.cpp imgui/imgui_widgets.cpp imgui/imgui_tables.cpp ^
@@ -152,7 +167,7 @@ build\SystemMonitor.exe
 ## 📁 Project Structure
 
 ```text
-System-Monitor-/
+System-Monitor/
 ├── assets/                  # High-resolution PNG and multi-resolution ICO theme logos
 │   ├── logo_blue.{png,ico}
 │   ├── logo_green.{png,ico}
@@ -160,9 +175,10 @@ System-Monitor-/
 │   ├── logo_red.{png,ico}
 │   └── logo_orange.{png,ico}
 ├── docs/screenshots/        # README screenshots
-├── imgui/                   # Dear ImGui library and DX11 / Win32 backends
+├── imgui/                   # Dear ImGui (git submodule) with DX11 / Win32 backends
 ├── main.cpp                 # Core application logic, telemetry queries, and UI
 ├── resource.rc              # Windows resource script (icons & VERSIONINFO)
+├── .gitmodules              # Submodule definition for Dear ImGui
 ├── .gitignore               # Build output and temporary file exclusions
 └── README.md                # Project documentation
 ```
